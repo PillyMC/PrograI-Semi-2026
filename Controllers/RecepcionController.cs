@@ -103,13 +103,35 @@ namespace BumburysRestaurant.Controllers
             return View(productos);
         }
 
-        // POST: Recepcion/GuardarOrden
+        // POST: Recepcion/GuardarOrden (CON VALIDACIÓN COMPLETA EN SERVIDOR)
         [HttpPost]
         public async Task<IActionResult> GuardarOrden([FromBody] CrearOrdenViewModel modelo)
         {
             if (modelo == null || modelo.Detalles == null || !modelo.Detalles.Any())
             {
                 return BadRequest(new { mensaje = "El pedido no contiene productos." });
+            }
+
+            if (modelo.IdTipoEntrega <= 0 || !await _context.TiposEntregas.AnyAsync(t => t.IdTipoEntrega == modelo.IdTipoEntrega))
+            {
+                return BadRequest(new { mensaje = "Debe seleccionar un tipo de entrega válido." });
+            }
+
+            // Validación en servidor de la cantidad de cada ítem y disponibilidad del producto
+            foreach (var item in modelo.Detalles)
+            {
+                if (item.Cantidad <= 0 || item.Cantidad > 100)
+                {
+                    return BadRequest(new { mensaje = "La cantidad de cada producto debe estar entre 1 y 100 unidades." });
+                }
+
+                var prodExiste = await _context.Productos
+                    .AnyAsync(p => p.IdProducto == item.IdProducto && p.Activo && p.Disponible);
+
+                if (!prodExiste)
+                {
+                    return BadRequest(new { mensaje = $"El producto con ID {item.IdProducto} no existe o no está disponible." });
+                }
             }
 
             var claimIdUsuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -124,14 +146,14 @@ namespace BumburysRestaurant.Controllers
                 if (!string.IsNullOrWhiteSpace(modelo.NombreCliente) && !string.IsNullOrWhiteSpace(modelo.TelefonoCliente))
                 {
                     var cliente = await _context.Clientes
-                        .FirstOrDefaultAsync(c => c.Telefono == modelo.TelefonoCliente);
+                        .FirstOrDefaultAsync(c => c.Telefono == modelo.TelefonoCliente.Trim());
 
                     if (cliente == null)
                     {
                         cliente = new Cliente
                         {
-                            NombreCliente = modelo.NombreCliente,
-                            Telefono = modelo.TelefonoCliente
+                            NombreCliente = modelo.NombreCliente.Trim(),
+                            Telefono = modelo.TelefonoCliente.Trim()
                         };
                         _context.Clientes.Add(cliente);
                         await _context.SaveChangesAsync();
@@ -143,8 +165,8 @@ namespace BumburysRestaurant.Controllers
                         var direccion = new DireccionCliente
                         {
                             IdCliente = cliente.IdCliente,
-                            Direccion = modelo.DireccionCliente,
-                            Referencia = modelo.ReferenciaDireccion,
+                            Direccion = modelo.DireccionCliente.Trim(),
+                            Referencia = modelo.ReferenciaDireccion?.Trim(),
                             Activa = true
                         };
                         _context.DireccionClientes.Add(direccion);
@@ -156,10 +178,12 @@ namespace BumburysRestaurant.Controllers
                 if (modelo.IdMesa.HasValue && modelo.IdMesa.Value > 0)
                 {
                     var mesa = await _context.Mesas.FindAsync(modelo.IdMesa.Value);
-                    if (mesa != null)
+                    if (mesa == null)
                     {
-                        mesa.EstadoMesa = "Ocupada";
+                        await transaction.RollbackAsync();
+                        return BadRequest(new { mensaje = "La mesa seleccionada no es válida." });
                     }
+                    mesa.EstadoMesa = "Ocupada";
                 }
 
                 var orden = new Ordene
@@ -171,7 +195,7 @@ namespace BumburysRestaurant.Controllers
                     IdCliente = idCliente,
                     IdDireccion = idDireccion,
                     FechaHora = DateTime.Now,
-                    ObservacionGeneral = modelo.ObservacionGeneral
+                    ObservacionGeneral = modelo.ObservacionGeneral?.Trim()
                 };
 
                 _context.Ordenes.Add(orden);
@@ -180,14 +204,13 @@ namespace BumburysRestaurant.Controllers
                 foreach (var item in modelo.Detalles)
                 {
                     var producto = await _context.Productos.FindAsync(item.IdProducto);
-                    if (producto == null) continue;
 
                     var detalle = new DetalleOrden
                     {
                         IdOrden = orden.IdOrden,
                         IdProducto = item.IdProducto,
                         Cantidad = item.Cantidad,
-                        PrecioUnitario = producto.PrecioActual
+                        PrecioUnitario = producto!.PrecioActual
                     };
 
                     _context.DetalleOrdens.Add(detalle);
@@ -198,7 +221,7 @@ namespace BumburysRestaurant.Controllers
                         _context.IndicacionesDetalles.Add(new IndicacionesDetalle
                         {
                             IdDetalle = detalle.IdDetalle,
-                            Indicacion = item.Indicacion
+                            Indicacion = item.Indicacion.Trim()
                         });
                     }
                 }

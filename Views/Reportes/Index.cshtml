@@ -1,0 +1,186 @@
+@{
+    ViewData["Title"] = "Centro de Reportes Gerenciales";
+}
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0"><i class="bi bi-file-earmark-bar-graph-fill text-danger me-2"></i>Centro de Reportes Bumbury's</h2>
+            <p class="text-muted mb-0">Inteligencia de negocio, auditoría operativa y reportes gerenciales (10 módulos activos)</p>
+        </div>
+    </div>
+
+    <!-- Indicadores Rápidos -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-2 col-6">
+            <div class="card border-0 shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase fw-bold">Ingresos Totales</small>
+                <h4 class="fw-bold text-success mb-0 mt-1">$@(((decimal)ViewBag.TotalVentas).ToString("N2"))</h4>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card border-0 shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase fw-bold">Órdenes</small>
+                <h4 class="fw-bold text-dark mb-0 mt-1">@ViewBag.TotalOrdenes</h4>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card border-0 shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase fw-bold">Productos</small>
+                <h4 class="fw-bold text-danger mb-0 mt-1">@ViewBag.TotalProductos</h4>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card border-0 shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase fw-bold">Clientes</small>
+                <h4 class="fw-bold text-primary mb-0 mt-1">@ViewBag.TotalClientes</h4>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card border-0 shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase fw-bold">Personal</small>
+                <h4 class="fw-bold text-dark mb-0 mt-1">@ViewBag.TotalUsuarios</h4>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card border-0 shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase fw-bold">Mesas</small>
+                <h4 class="fw-bold text-secondary mb-0 mt-1">@ViewBag.TotalMesas</h4>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 1: REPORTES BÁSICOS (4) -->
+    <h5 class="fw-bold text-uppercase text-muted border-bottom pb-2 mb-3">
+        <i class="bi bi-folder2-open me-2"></i>1. Reportes Básicos de Catálogo y Estructura (4)
+    </h5>
+    <div class="row g-3 mb-5">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <span class="badge bg-secondary mb-2">Reporte #1</span>
+                    <h5 class="fw-bold">Catálogo de Productos</h5>
+                    <p class="text-muted small">Listado oficial de platillos, precios actuales, categoría y estado de disponibilidad.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="CatalogoProductos" class="btn btn-outline-dark w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <span class="badge bg-secondary mb-2">Reporte #2</span>
+                    <h5 class="fw-bold">Directorio de Personal</h5>
+                    <p class="text-muted small">Nómina de usuarios registrados, rol operativo asignado, estado y fecha de alta.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="DirectorioPersonal" class="btn btn-outline-dark w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <span class="badge bg-secondary mb-2">Reporte #3</span>
+                    <h5 class="fw-bold">Directorio de Clientes</h5>
+                    <p class="text-muted small">Base de clientes frecuentes con teléfonos, direcciones de entrega y total de pedidos.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="DirectorioClientes" class="btn btn-outline-dark w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <span class="badge bg-secondary mb-2">Reporte #4</span>
+                    <h5 class="fw-bold">Estado y Capacidad de Mesas</h5>
+                    <p class="text-muted small">Auditoría de mesas del salón, capacidad de comensales, estado actual e historial de uso.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="EstadoMesas" class="btn btn-outline-dark w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 2: REPORTES AVANZADOS (6) -->
+    <h5 class="fw-bold text-uppercase text-danger border-bottom pb-2 mb-3">
+        <i class="bi bi-graph-up-arrow me-2"></i>2. Reportes Avanzados Financieros y Operativos (6)
+    </h5>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-success">
+                <div class="card-body">
+                    <span class="badge bg-success mb-2">Reporte #5 • Avanzado</span>
+                    <h5 class="fw-bold">Historial Detallado de Ventas</h5>
+                    <p class="text-muted small">Auditoría completa de cobros, métodos de pago, referencias, cajeros y detalle de productos facturados.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="HistorialVentas" class="btn btn-success w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-danger">
+                <div class="card-body">
+                    <span class="badge bg-danger mb-2">Reporte #6 • Avanzado</span>
+                    <h5 class="fw-bold">Historial General de Órdenes</h5>
+                    <p class="text-muted small">Trazabilidad de pedidos por estado, canal de entrega, responsable y control de anulaciones.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="HistorialOrdenes" class="btn text-white w-100 fw-bold" style="background-color: #b30000;">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-primary">
+                <div class="card-body">
+                    <span class="badge bg-primary mb-2">Reporte #7 • Avanzado</span>
+                    <h5 class="fw-bold">Ventas por Método de Pago</h5>
+                    <p class="text-muted small">Cierre financiero consolidado por forma de pago, ticket promedio y porcentaje de participación por fechas.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="VentasPorMetodoPago" class="btn btn-primary w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-warning">
+                <div class="card-body">
+                    <span class="badge bg-warning text-dark mb-2">Reporte #8 • Avanzado</span>
+                    <h5 class="fw-bold">Ranking de Productos Más Vendidos</h5>
+                    <p class="text-muted small">Análisis de demanda por platillo y categoría, unidades despachadas e ingresos brutos generados.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="ProductosMasVendidos" class="btn btn-dark w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-info">
+                <div class="card-body">
+                    <span class="badge bg-info text-dark mb-2">Reporte #9 • Avanzado</span>
+                    <h5 class="fw-bold">Rendimiento por Personal</h5>
+                    <p class="text-muted small">Productividad de meseros y cajeros: órdenes atendidas, cobradas, canceladas y total facturado.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="RendimientoPersonal" class="btn btn-dark w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-dark">
+                <div class="card-body">
+                    <span class="badge bg-dark mb-2">Reporte #10 • Avanzado</span>
+                    <h5 class="fw-bold">Análisis por Tipo de Entrega</h5>
+                    <p class="text-muted small">Comparativa entre consumo en salón, para llevar y domicilio, incluyendo tasa de pedidos cancelados.</p>
+                </div>
+                <div class="card-footer bg-white border-0 pb-3">
+                    <a asp-action="AnalisisTiposEntrega" class="btn btn-dark w-100 fw-bold">Abrir Reporte</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

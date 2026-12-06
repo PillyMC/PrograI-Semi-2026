@@ -1,9 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using BumburysRestaurant.Models;
 
 namespace BumburysRestaurant.Controllers
 {
+    [Authorize(Roles = "Administrador,Recepcion")]
     public class CategoriasController : Controller
     {
         private readonly BumburysRestaurantDbContext _context;

@@ -1,15 +1,3 @@
-/* ============================================================================
-   CREDENCIALES DE ACCESO AL SISTEMA - BUMBURY'S RESTAURANT
-   ============================================================================
-   Rol             | Usuario       | Contraseña | Vista / Panel Principal
-   ----------------|---------------|------------|-----------------------------
-   Administrador   | admin         | 123456     | /Home/Index (Dashboard)
-   Recepción       | recepcion     | 123456     | /Recepcion/PanelRecepcion
-   Mesero          | mesero        | 123456     | /Recepcion/PanelMesero
-   Cajero          | cajero        | 123456     | /Pagos/PanelCaja
-   Cocina          | cocina        | 123456     | /Cocina/Index
-   ============================================================================ */
-
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -31,12 +19,12 @@ namespace BumburysRestaurant.Controllers
 
         // GET: Account/Login
         [AllowAnonymous]
-        public IActionResult Login(string? returnUrl = null)
+        public async Task<IActionResult> Login(string? returnUrl = null)
         {
-            if (User.Identity != null && User.Identity.IsAuthenticated)
+            // Si entra a la raíz http://localhost:5113 con una cookie residual, cerrar sesión para exigir Login
+            if (string.IsNullOrEmpty(returnUrl) && User.Identity != null && User.Identity.IsAuthenticated)
             {
-                var rolActual = User.FindFirstValue(ClaimTypes.Role);
-                return RedirigirSegunRol(rolActual);
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             }
 
             ViewData["ReturnUrl"] = returnUrl;
@@ -87,8 +75,8 @@ namespace BumburysRestaurant.Controllers
             var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             var authProperties = new AuthenticationProperties
             {
-                IsPersistent = true,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
+                IsPersistent = false,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(4)
             };
 
             await HttpContext.SignInAsync(

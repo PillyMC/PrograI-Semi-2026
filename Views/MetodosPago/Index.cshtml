@@ -1,0 +1,109 @@
+@model IEnumerable<BumburysRestaurant.Models.MetodosPago>
+
+@{
+    ViewData["Title"] = "Métodos de Pago";
+}
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0"><i class="bi bi-credit-card me-2"></i>Métodos de Pago</h2>
+            <p class="text-muted mb-0">Administración de formas de pago aceptadas en caja</p>
+        </div>
+        <a asp-action="Crear" class="btn btn-primary">
+            <i class="bi bi-plus-circle me-1"></i> Nuevo Método
+        </a>
+    </div>
+
+    @if (TempData["Exito"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Exito"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form asp-action="Index" method="get" class="row g-2 align-items-center">
+                <div class="col-md-8">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" name="buscar" value="@ViewBag.BuscarActual" class="form-control" placeholder="Buscar método de pago por nombre..." />
+                    </div>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-dark flex-grow-1">Buscar</button>
+                    @if (!string.IsNullOrEmpty(ViewBag.BuscarActual as string))
+                    {
+                        <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre del Método</th>
+                        <th>¿Requiere Referencia?</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted">
+                                No se encontraron métodos de pago registrados.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>#@item.IdMetodoPago</td>
+                                <td class="fw-semibold">@item.NombreMetodo</td>
+                                <td>
+                                    @if (item.RequiereReferencia)
+                                    {
+                                        <span class="badge bg-info text-dark">Sí requiere</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">No requiere</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a asp-action="Editar" asp-route-id="@item.IdMetodoPago" class="btn btn-sm btn-outline-warning me-1">
+                                        <i class="bi bi-pencil"></i> Editar
+                                    </a>
+                                    <form asp-action="Eliminar" asp-route-id="@item.IdMetodoPago" method="post" class="d-inline"
+                                          onsubmit="return confirm('¿Seguro que deseas eliminar este método de pago?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i> Eliminar
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

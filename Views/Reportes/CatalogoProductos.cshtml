@@ -1,0 +1,107 @@
+@model IEnumerable<BumburysRestaurant.Models.Producto>
+@{
+    ViewData["Title"] = "Reporte: Catálogo de Productos";
+}
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 d-print-none">
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Centro de Reportes
+        </a>
+        <button onclick="window.print()" class="btn btn-dark fw-bold">
+            <i class="bi bi-printer me-1"></i> Imprimir / PDF
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header text-white py-3 d-flex justify-content-between align-items-center" style="background-color: #b30000;">
+            <div>
+                <h4 class="mb-0 fw-bold"><i class="bi bi-box-seam me-2"></i>Reporte #1: Catálogo Oficial de Productos</h4>
+                <small class="opacity-75">Generado el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</small>
+            </div>
+            <span class="badge bg-light text-dark fs-6">@Model.Count() producto(s)</span>
+        </div>
+
+        <div class="card-body">
+            <form method="get" class="row g-2 mb-4 d-print-none bg-light p-3 rounded border">
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold mb-1">Filtrar por Categoría</label>
+                    <select name="idCategoria" class="form-select">
+                        <option value="">-- Todas las categorías --</option>
+                        @foreach (var cat in (IEnumerable<BumburysRestaurant.Models.Categoria>)ViewBag.Categorias)
+                        {
+                            <option value="@cat.IdCategoria" selected="@(ViewBag.CategoriaActual != null && (int)ViewBag.CategoriaActual == cat.IdCategoria)">
+                                @cat.NombreCategoria
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold mb-1">Disponibilidad</label>
+                    <select name="estado" class="form-select">
+                        <option value="">-- Todos --</option>
+                        <option value="disponible" selected="@(ViewBag.EstadoActual == "disponible")">Disponibles en menú</option>
+                        <option value="agotado" selected="@(ViewBag.EstadoActual == "agotado")">Agotados / Inactivos</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-dark flex-grow-1 fw-bold">Filtrar</button>
+                    <a asp-action="CatalogoProductos" class="btn btn-outline-secondary">Limpiar</a>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Código</th>
+                            <th>Categoría</th>
+                            <th>Platillo / Producto</th>
+                            <th>Descripción</th>
+                            <th class="text-end">Precio Actual</th>
+                            <th class="text-center">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td>#@item.IdProducto</td>
+                                    <td><span class="badge bg-secondary">@item.IdCategoriaNavigation?.NombreCategoria</span></td>
+                                    <td class="fw-bold">@item.NombreProducto</td>
+                                    <td class="small text-muted">@(string.IsNullOrWhiteSpace(item.Descripcion) ? "-" : item.Descripcion)</td>
+                                    <td class="text-end fw-bold text-success">$@item.PrecioActual.ToString("N2")</td>
+                                    <td class="text-center">
+                                        @if (item.Activo && item.Disponible)
+                                        {
+                                            <span class="badge bg-success">Disponible</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger">No disponible</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">No hay productos que coincidan con el filtro.</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="4" class="text-end">Precio Promedio del Catálogo Filtrado:</td>
+                            <td class="text-end text-dark">$@(((decimal)ViewBag.PrecioPromedio).ToString("N2"))</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

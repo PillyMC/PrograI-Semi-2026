@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using BumburysRestaurant.Models;
 
 namespace BumburysRestaurant.Controllers
 {
+    [Authorize(Roles = "Administrador,Recepcion")]
     public class ProductosController : Controller
     {
         private readonly BumburysRestaurantDbContext _context;
@@ -14,55 +16,82 @@ namespace BumburysRestaurant.Controllers
             _context = context;
         }
 
-        // 1. LEER Y BUSCAR (Búsqueda interactiva en servidor o vista)
-        public async Task<IActionResult> Index(string buscar)
+        // 1. LEER Y BUSCAR
+        public async Task<IActionResult> Index(string? buscar)
         {
             var query = _context.Productos
                 .Include(p => p.IdCategoriaNavigation)
                 .AsQueryable();
 
-            if (!string.IsNullOrEmpty(buscar))
+            if (!string.IsNullOrWhiteSpace(buscar))
             {
-                query = query.Where(p => p.NombreProducto.Contains(buscar) ||
-                                         (p.Descripcion != null && p.Descripcion.Contains(buscar)) ||
-                                         (p.IdCategoriaNavigation != null && p.IdCategoriaNavigation.NombreCategoria.Contains(buscar)));
+                string termino = buscar.Trim().ToLower();
+                query = query.Where(p => p.NombreProducto.ToLower().Contains(termino) ||
+                                        (p.Descripcion != null && p.Descripcion.ToLower().Contains(termino)) ||
+                                        (p.IdCategoriaNavigation != null && p.IdCategoriaNavigation.NombreCategoria.ToLower().Contains(termino)));
             }
 
             ViewBag.BuscarActual = buscar;
-            return View(await query.ToListAsync());
+            return View(await query.OrderBy(p => p.IdCategoria).ThenBy(p => p.NombreProducto).ToListAsync());
         }
 
-        // 2. INSERTAR - GET
+        // 2. CREAR - GET
         public async Task<IActionResult> Crear()
         {
-            ViewBag.Categorias = new SelectList(await _context.Categorias.ToListAsync(), "IdCategoria", "NombreCategoria");
-            return View();
+            ViewBag.Categorias = new SelectList(await _context.Categorias.Where(c => c.Activa).ToListAsync(), "IdCategoria", "NombreCategoria");
+            return View(new Producto { Activo = true, Disponible = true });
         }
 
-        // 2. INSERTAR - POST (Con Validaciones)
+        // 2. CREAR - POST
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Crear([Bind("NombreProducto,Descripcion,PrecioActual,IdCategoria")] Producto producto)
+        public async Task<IActionResult> Crear([Bind("NombreProducto,Descripcion,PrecioActual,IdCategoria,Disponible,ImagenProducto")] Producto producto)
         {
-            // Validación personalizada de servidor: Precio debe ser positivo
-            if (producto.PrecioActual <= 0)
+            // Ignorar validación de la propiedad de navegación para evitar falso negativo en ModelState
+            ModelState.Remove(nameof(Producto.IdCategoriaNavigation));
+
+            if (string.IsNullOrWhiteSpace(producto.NombreProducto))
             {
-                ModelState.AddModelError("PrecioActual", "El precio del producto debe ser un monto mayor a $0.00.");
+                ModelState.AddModelError("NombreProducto", "El nombre del producto es obligatorio.");
+            }
+            else
+            {
+                producto.NombreProducto = producto.NombreProducto.Trim();
+                bool duplicado = await _context.Productos
+                    .AnyAsync(p => p.NombreProducto.ToLower() == producto.NombreProducto.ToLower());
+                if (duplicado)
+                {
+                    ModelState.AddModelError("NombreProducto", "Ya existe un producto registrado con ese nombre.");
+                }
+            }
+
+            if (producto.PrecioActual <= 0 || producto.PrecioActual > 10000)
+            {
+                ModelState.AddModelError("PrecioActual", "El precio del producto debe ser mayor a $0.00 y menor a $10,000.");
+            }
+
+            if (producto.IdCategoria <= 0 || !await _context.Categorias.AnyAsync(c => c.IdCategoria == producto.IdCategoria))
+            {
+                ModelState.AddModelError("IdCategoria", "Debe seleccionar una categoría válida.");
             }
 
             if (ModelState.IsValid)
             {
+                producto.Activo = true;
+                producto.Descripcion = string.IsNullOrWhiteSpace(producto.Descripcion) ? null : producto.Descripcion.Trim();
+                producto.ImagenProducto = string.IsNullOrWhiteSpace(producto.ImagenProducto) ? null : producto.ImagenProducto.Trim();
+
                 _context.Add(producto);
                 await _context.SaveChangesAsync();
-                TempData["Exito"] = "¡Producto registrado correctamente!";
+                TempData["Exito"] = $"¡Producto '{producto.NombreProducto}' registrado correctamente!";
                 return RedirectToAction(nameof(Index));
             }
 
-            ViewBag.Categorias = new SelectList(await _context.Categorias.ToListAsync(), "IdCategoria", "NombreCategoria", producto.IdCategoria);
+            ViewBag.Categorias = new SelectList(await _context.Categorias.Where(c => c.Activa).ToListAsync(), "IdCategoria", "NombreCategoria", producto.IdCategoria);
             return View(producto);
         }
 
-        // 3. ACTUALIZAR - GET
+        // 3. EDITAR - GET
         public async Task<IActionResult> Editar(int? id)
         {
             if (id == null) return NotFound();
@@ -74,34 +103,66 @@ namespace BumburysRestaurant.Controllers
             return View(producto);
         }
 
-        // 3. ACTUALIZAR - POST (Con Validaciones)
+        // 3. EDITAR - POST
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Editar(int id, [Bind("IdProducto,NombreProducto,Descripcion,PrecioActual,IdCategoria")] Producto producto)
+        public async Task<IActionResult> Editar(int id, [Bind("IdProducto,NombreProducto,Descripcion,PrecioActual,IdCategoria,Disponible,Activo,ImagenProducto")] Producto producto)
         {
             if (id != producto.IdProducto) return NotFound();
 
-            if (producto.PrecioActual <= 0)
+            // Ignorar validación de la propiedad de navegación para evitar bloqueo silencioso
+            ModelState.Remove(nameof(Producto.IdCategoriaNavigation));
+
+            var productoDb = await _context.Productos.FindAsync(id);
+            if (productoDb == null) return NotFound();
+
+            if (string.IsNullOrWhiteSpace(producto.NombreProducto))
             {
-                ModelState.AddModelError("PrecioActual", "El precio del producto debe ser un monto mayor a $0.00.");
+                ModelState.AddModelError("NombreProducto", "El nombre del producto es obligatorio.");
+            }
+            else
+            {
+                producto.NombreProducto = producto.NombreProducto.Trim();
+                bool duplicado = await _context.Productos
+                    .AnyAsync(p => p.NombreProducto.ToLower() == producto.NombreProducto.ToLower() && p.IdProducto != id);
+                if (duplicado)
+                {
+                    ModelState.AddModelError("NombreProducto", "Ya existe otro producto con ese nombre.");
+                }
+            }
+
+            if (producto.PrecioActual <= 0 || producto.PrecioActual > 10000)
+            {
+                ModelState.AddModelError("PrecioActual", "El precio del producto debe ser mayor a $0.00.");
+            }
+
+            if (producto.IdCategoria <= 0 || !await _context.Categorias.AnyAsync(c => c.IdCategoria == producto.IdCategoria))
+            {
+                ModelState.AddModelError("IdCategoria", "Debe seleccionar una categoría válida.");
             }
 
             if (ModelState.IsValid)
             {
                 try
                 {
-                    _context.Update(producto);
+                    productoDb.NombreProducto = producto.NombreProducto;
+                    productoDb.Descripcion = string.IsNullOrWhiteSpace(producto.Descripcion) ? null : producto.Descripcion.Trim();
+                    productoDb.PrecioActual = producto.PrecioActual;
+                    productoDb.IdCategoria = producto.IdCategoria;
+                    productoDb.Disponible = producto.Disponible;
+                    productoDb.Activo = producto.Activo;
+                    productoDb.ImagenProducto = string.IsNullOrWhiteSpace(producto.ImagenProducto) ? productoDb.ImagenProducto : producto.ImagenProducto.Trim();
+
                     await _context.SaveChangesAsync();
-                    TempData["Exito"] = "¡Producto actualizado correctamente!";
+                    TempData["Exito"] = $"¡Producto '{productoDb.NombreProducto}' actualizado correctamente!";
+                    return RedirectToAction(nameof(Index));
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    if (!_context.Productos.Any(e => e.IdProducto == producto.IdProducto))
+                    if (!await _context.Productos.AnyAsync(e => e.IdProducto == producto.IdProducto))
                         return NotFound();
-                    else
-                        throw;
+                    throw;
                 }
-                return RedirectToAction(nameof(Index));
             }
 
             ViewBag.Categorias = new SelectList(await _context.Categorias.ToListAsync(), "IdCategoria", "NombreCategoria", producto.IdCategoria);
@@ -111,15 +172,30 @@ namespace BumburysRestaurant.Controllers
         // 4. ELIMINAR - POST
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrador")]
         public async Task<IActionResult> Eliminar(int id)
         {
             var producto = await _context.Productos.FindAsync(id);
-            if (producto != null)
+            if (producto == null)
             {
-                _context.Productos.Remove(producto);
-                await _context.SaveChangesAsync();
-                TempData["Exito"] = "¡Producto eliminado correctamente!";
+                TempData["Error"] = "El producto no existe.";
+                return RedirectToAction(nameof(Index));
             }
+
+            bool tienePedidos = await _context.DetalleOrdens.AnyAsync(d => d.IdProducto == id);
+            if (tienePedidos)
+            {
+                // En un restaurante real no se borra un producto con historial de ventas; se desactiva
+                producto.Activo = false;
+                producto.Disponible = false;
+                await _context.SaveChangesAsync();
+                TempData["Exito"] = $"El producto '{producto.NombreProducto}' tiene historial de ventas, por lo que fue desactivado del menú en lugar de eliminarse.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            _context.Productos.Remove(producto);
+            await _context.SaveChangesAsync();
+            TempData["Exito"] = $"¡Producto '{producto.NombreProducto}' eliminado correctamente!";
             return RedirectToAction(nameof(Index));
         }
     }

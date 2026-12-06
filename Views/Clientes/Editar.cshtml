@@ -1,0 +1,142 @@
+@model BumburysRestaurant.Models.Cliente
+@{
+    ViewData["Title"] = "Gestionar Cliente";
+}
+
+<div class="container mt-4" style="max-width: 900px;">
+    @if (TempData["Exito"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i> @TempData["Exito"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- Columna izquierda: Datos principales del Cliente -->
+        <div class="col-md-5">
+            <div class="card shadow border-0 h-100">
+                <div class="card-header bg-dark text-white py-3">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-person-gear me-2"></i> Cliente #@Model.IdCliente</h5>
+                </div>
+                <div class="card-body">
+                    <form asp-action="Editar" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" asp-for="IdCliente" />
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3 fw-bold"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="NombreCliente" class="form-label fw-bold">Nombre Completo *</label>
+                            <input asp-for="NombreCliente" class="form-control" maxlength="100" required />
+                            <span asp-validation-for="NombreCliente" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Telefono" class="form-label fw-bold">Teléfono *</label>
+                            <input asp-for="Telefono" class="form-control" maxlength="20" required />
+                            <span asp-validation-for="Telefono" class="text-danger small"></span>
+                        </div>
+
+                        <div class="alert alert-light border small mb-3">
+                            <i class="bi bi-receipt text-muted me-1"></i>
+                            Historial acumulado: <strong>@Model.Ordenes.Count pedido(s)</strong>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-dark fw-bold">
+                                <i class="bi bi-check-lg me-1"></i> Actualizar Datos
+                            </button>
+                            <a asp-action="Index" class="btn btn-outline-secondary">Volver al Listado</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna derecha: Direcciones Anidadas (Tabla direccion_cliente) -->
+        <div class="col-md-7">
+            <div class="card shadow border-0 h-100">
+                <div class="card-header text-white py-3" style="background-color: #b30000;">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-geo-alt-fill me-2"></i> Direcciones de Entrega (@Model.DireccionClientes.Count)</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Formulario rápido para agregar nueva dirección -->
+                    <form asp-action="AgregarDireccion" method="post" class="bg-light p-3 rounded border mb-4">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="idCliente" value="@Model.IdCliente" />
+                        <h6 class="fw-bold mb-2"><i class="bi bi-plus-circle me-1"></i> Agregar Nueva Dirección</h6>
+                        <div class="mb-2">
+                            <input type="text" name="direccion" class="form-control form-control-sm" maxlength="255"
+                                   placeholder="Dirección exacta (colonia, calle, # casa)..." required />
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <input type="text" name="referencia" class="form-control" maxlength="255"
+                                   placeholder="Punto de referencia (opcional)..." />
+                            <button type="submit" class="btn text-white fw-bold" style="background-color: #b30000;">
+                                Agregar
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Listado de direcciones del cliente -->
+                    @if (Model.DireccionClientes.Any())
+                    {
+                        <div class="list-group">
+                            @foreach (var dir in Model.DireccionClientes.OrderByDescending(d => d.Activa))
+                            {
+                                <div class="list-group-item d-flex justify-content-between align-items-start">
+                                    <div class="me-2">
+                                        <div class="fw-bold @(dir.Activa ? "text-dark" : "text-muted text-decoration-line-through")">
+                                            @dir.Direccion
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(dir.Referencia))
+                                        {
+                                            <small class="text-muted d-block">Ref: @dir.Referencia</small>
+                                        }
+                                        <span class="badge @(dir.Activa ? "bg-success" : "bg-secondary") mt-1">
+                                            @(dir.Activa ? "Activa" : "Inactiva")
+                                        </span>
+                                    </div>
+                                    <div class="btn-group btn-group-sm">
+                                        <form asp-action="CambiarEstadoDireccion" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="idDireccion" value="@dir.IdDireccion" />
+                                            <input type="hidden" name="idCliente" value="@Model.IdCliente" />
+                                            <button type="submit" class="btn btn-outline-secondary" title="Activar / Desactivar">
+                                                <i class="bi bi-arrow-repeat"></i>
+                                            </button>
+                                        </form>
+                                        <form asp-action="EliminarDireccion" method="post" class="d-inline"
+                                              onsubmit="return confirm('¿Eliminar esta dirección?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="idDireccion" value="@dir.IdDireccion" />
+                                            <input type="hidden" name="idCliente" value="@Model.IdCliente" />
+                                            <button type="submit" class="btn btn-outline-danger" title="Eliminar">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted text-center py-3 mb-0">Este cliente aún no tiene direcciones registradas.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

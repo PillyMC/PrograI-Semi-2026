@@ -1,0 +1,99 @@
+@model IEnumerable<BumburysRestaurant.Models.Usuario>
+@{
+    ViewData["Title"] = "Reporte: Directorio de Personal";
+}
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 d-print-none">
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Centro de Reportes
+        </a>
+        <button onclick="window.print()" class="btn btn-dark fw-bold">
+            <i class="bi bi-printer me-1"></i> Imprimir / PDF
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header text-white py-3 d-flex justify-content-between align-items-center" style="background-color: #b30000;">
+            <div>
+                <h4 class="mb-0 fw-bold"><i class="bi bi-people-fill me-2"></i>Reporte #2: Directorio de Personal y Roles</h4>
+                <small class="opacity-75">Generado el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</small>
+            </div>
+            <span class="badge bg-light text-dark fs-6">@Model.Count() usuario(s)</span>
+        </div>
+
+        <div class="card-body">
+            <form method="get" class="row g-2 mb-4 d-print-none bg-light p-3 rounded border">
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold mb-1">Filtrar por Rol Operativo</label>
+                    <select name="idRol" class="form-select">
+                        <option value="">-- Todos los roles --</option>
+                        @foreach (var rol in (IEnumerable<BumburysRestaurant.Models.Role>)ViewBag.Roles)
+                        {
+                            <option value="@rol.IdRol" selected="@(ViewBag.RolActual != null && (short)ViewBag.RolActual == rol.IdRol)">
+                                @rol.NombreRol
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="soloActivos" value="true" id="chkActivos"
+                               checked="@(ViewBag.SoloActivos == true)" />
+                        <label class="form-check-label fw-bold" for="chkActivos">Mostrar solo personal activo</label>
+                    </div>
+                </div>
+                <div class="col-md-3 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-dark flex-grow-1 fw-bold">Filtrar</button>
+                    <a asp-action="DirectorioPersonal" class="btn btn-outline-secondary">Limpiar</a>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre Completo</th>
+                            <th>Usuario de Acceso</th>
+                            <th>Rol Asignado</th>
+                            <th class="text-center">Fecha Registro</th>
+                            <th class="text-center">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td>#@item.IdUsuario</td>
+                                    <td class="fw-bold">@item.NombreCompleto</td>
+                                    <td><code>@item.NombreUsuario</code></td>
+                                    <td><span class="badge bg-dark">@item.IdRolNavigation?.NombreRol</span></td>
+                                    <td class="text-center">@string.Format("{0:dd/MM/yyyy}", item.FechaCreacion)</td>
+                                    <td class="text-center">
+                                        @if (item.Activo)
+                                        {
+                                            <span class="badge bg-success">Activo</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Inactivo</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">No se encontraron usuarios registrados.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

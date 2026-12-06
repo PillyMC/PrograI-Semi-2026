@@ -1,0 +1,97 @@
+@model IEnumerable<BumburysRestaurant.Models.Mesa>
+@{
+    ViewData["Title"] = "Reporte: Estado y Capacidad de Mesas";
+}
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 d-print-none">
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Centro de Reportes
+        </a>
+        <button onclick="window.print()" class="btn btn-dark fw-bold">
+            <i class="bi bi-printer me-1"></i> Imprimir / PDF
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header text-white py-3 d-flex justify-content-between align-items-center" style="background-color: #b30000;">
+            <div>
+                <h4 class="mb-0 fw-bold"><i class="bi bi-grid-3x3-gap me-2"></i>Reporte #4: Capacidad y Estado de Mesas</h4>
+                <small class="opacity-75">Generado el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</small>
+            </div>
+            <span class="badge bg-light text-dark fs-6">Aforo Total: @ViewBag.CapacidadTotal personas</span>
+        </div>
+
+        <div class="card-body">
+            <form method="get" class="row g-2 mb-4 d-print-none bg-light p-3 rounded border">
+                <div class="col-md-8">
+                    <select name="estadoMesa" class="form-select">
+                        <option value="">-- Todos los estados --</option>
+                        <option value="Disponible" selected="@(ViewBag.EstadoActual == "Disponible")">Disponible</option>
+                        <option value="Ocupada" selected="@(ViewBag.EstadoActual == "Ocupada")">Ocupada</option>
+                        <option value="Sucia" selected="@(ViewBag.EstadoActual == "Sucia")">Sucia / Limpieza</option>
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-dark flex-grow-1 fw-bold">Filtrar Estado</button>
+                    <a asp-action="EstadoMesas" class="btn btn-outline-secondary">Limpiar</a>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Mesa</th>
+                            <th class="text-center">Capacidad (Comensales)</th>
+                            <th class="text-center">Estado Actual</th>
+                            <th class="text-center">Órdenes Históricas Atendidas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td>#@item.IdMesa</td>
+                                    <td class="fw-bold">@item.NumeroMesa</td>
+                                    <td class="text-center">@item.Capacidad personas</td>
+                                    <td class="text-center">
+                                        @if (item.EstadoMesa == "Disponible")
+                                        {
+                                            <span class="badge bg-success">Disponible</span>
+                                        }
+                                        else if (item.EstadoMesa == "Ocupada")
+                                        {
+                                            <span class="badge bg-danger">Ocupada</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">@item.EstadoMesa</span>
+                                        }
+                                    </td>
+                                    <td class="text-center fw-bold">@item.Ordenes.Count</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">No hay mesas registradas.</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="2" class="text-end">Total Mesas: @Model.Count()</td>
+                            <td class="text-center">@ViewBag.CapacidadTotal personas</td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

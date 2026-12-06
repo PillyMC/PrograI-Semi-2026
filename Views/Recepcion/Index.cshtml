@@ -1,10 +1,11 @@
 ﻿@using System.Security.Claims
 @model IEnumerable<BumburysRestaurant.Models.Producto>
 @{
-    ViewData["Title"] = "Toma de Pedidos y Sala";
+    ViewData["Title"] = "Toma de Pedidos";
     var ordenesEnCurso = ViewBag.OrdenesEnCurso as IEnumerable<BumburysRestaurant.Models.Ordene>;
     var mesas = ViewBag.Mesas as IEnumerable<BumburysRestaurant.Models.Mesa>;
     var pedidosWeb = ViewBag.PedidosWeb as IEnumerable<BumburysRestaurant.Models.Ordene>;
+    var clientesRegistrados = ViewBag.Clientes as IEnumerable<BumburysRestaurant.Models.Cliente>;
     int? mesaPreseleccionada = ViewBag.MesaPreseleccionada as int?;
 
     string rolActual = User.FindFirstValue(ClaimTypes.Role) ?? "";
@@ -12,120 +13,140 @@
                              rolActual.Equals("Recepcion", StringComparison.OrdinalIgnoreCase);
     bool esMesero = rolActual.Equals("Mesero", StringComparison.OrdinalIgnoreCase);
     bool esCajero = rolActual.Equals("Cajero", StringComparison.OrdinalIgnoreCase);
+
+    int mesasDispCount = mesas?.Count(m => m.EstadoMesa == "Disponible") ?? 0;
+    int mesasTotalCount = mesas?.Count() ?? 0;
+    int cocinaCount = ordenesEnCurso?.Count() ?? 0;
+    int webCount = pedidosWeb?.Count() ?? 0;
 }
+
+<style>
+    .pos-pill-toggle {
+        background-color: #ffffff;
+        border: 1px solid #e4e4e7;
+        border-radius: 999px;
+        padding: 0.45rem 1rem;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #27272a;
+        transition: all 0.15s ease;
+    }
+    .pos-pill-toggle:hover, .pos-pill-toggle[aria-expanded="true"] {
+        border-color: #b91c1c;
+        background-color: #fef2f2;
+        color: #991b1b;
+    }
+    .cat-chip {
+        border-radius: 999px !important;
+        padding: 0.45rem 1.15rem;
+        font-size: 0.84rem;
+        font-weight: 600;
+    }
+    .product-tile {
+        border-left: 3px solid transparent !important;
+        transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .product-tile:hover {
+        transform: translateY(-2px);
+        border-left-color: #b91c1c !important;
+        box-shadow: 0 10px 22px rgba(185, 28, 28, 0.08) !important;
+    }
+    .ticket-header-crimson {
+        background: linear-gradient(135deg, #881313 0%, #b91c1c 100%);
+        color: #ffffff;
+        border-bottom: 3px solid #f59e0b !important;
+    }
+</style>
 
 @if (TempData["Exito"] != null)
 {
-    <div class="alert alert-success alert-dismissible fade show shadow-sm mt-3" role="alert">
+    <div class="alert alert-success alert-dismissible fade show mt-3" role="alert">
         <i class="bi bi-check-circle-fill me-2"></i>@TempData["Exito"]
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 }
 
-<!-- 1. BANDEJA DE PEDIDOS WEB ENTRANTES (Siempre visible para Recepción y Admin) -->
-@if (esRecepcionOAdmin)
-{
-    <div class="card border-primary shadow-sm mt-3 mb-3">
-        <div class="card-header bg-primary text-white py-2 d-flex justify-content-between align-items-center">
-            <span class="fw-bold small">
-                <i class="bi bi-globe me-2"></i>Pedidos Web en Línea por Confirmar (@(pedidosWeb?.Count() ?? 0))
-            </span>
-            <span class="badge bg-white text-primary" style="font-size: 0.7rem;">Recepción Online</span>
-        </div>
-        <div class="card-body py-2 bg-light">
-            @if (pedidosWeb != null && pedidosWeb.Any())
-            {
-                <div class="row g-2">
-                    @foreach (var web in pedidosWeb)
-                    {
-                        <div class="col-md-4">
-                            <div class="bg-white border rounded p-2 shadow-sm d-flex justify-content-between align-items-center">
-                                <div class="small">
-                                    <strong class="text-primary">Web #@web.IdOrden</strong> - @(web.IdClienteNavigation?.NombreCliente ?? "Cliente Online")<br />
-                                    <span class="text-muted">@web.DetalleOrdens.Sum(d => d.Cantidad) prod. &bull; $@web.DetalleOrdens.Sum(d => d.Cantidad * d.PrecioUnitario).ToString("0.00")</span>
-                                </div>
-                                <form asp-action="AprobarPedidoWeb" method="post" class="m-0">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="idOrden" value="@web.IdOrden" />
-                                    <input type="hidden" name="returnUrl" value="/Recepcion/Index" />
-                                    <button type="submit" class="btn btn-sm btn-primary fw-bold">
-                                        <i class="bi bi-send-check me-1"></i>A Cocina
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <span class="text-muted small"><i class="bi bi-inbox me-1 text-primary"></i>No hay pedidos web pendientes de aprobación en este momento.</span>
-            }
-        </div>
-    </div>
-}
+<!-- BARRA COMPACTA DE ESTADO EN VIVO -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 pb-2 mb-3 border-bottom">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (!esCajero && mesas != null && mesas.Any())
+        {
+            <button class="btn pos-pill-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#drawerMesas">
+                <i class="bi bi-grid-3x3-gap me-1 text-success"></i> Salón: <strong>@mesasDispCount/@mesasTotalCount</strong> libres
+                <i class="bi bi-chevron-down ms-1 small text-muted"></i>
+            </button>
+        }
 
-<!-- 2. MAPA DE MESAS EN TIEMPO REAL (Meseros ven disponibilidad; Recepción gestiona estados) -->
+        <button class="btn pos-pill-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#drawerCocina">
+            <i class="bi bi-fire me-1 text-danger"></i> Cocina: <strong>@cocinaCount</strong> en curso
+            <i class="bi bi-chevron-down ms-1 small text-muted"></i>
+        </button>
+
+        @if (esRecepcionOAdmin)
+        {
+            <button class="btn pos-pill-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#drawerWeb">
+                <i class="bi bi-globe me-1 text-primary"></i> Pedidos Web: <strong>@webCount</strong>
+                <i class="bi bi-chevron-down ms-1 small text-muted"></i>
+            </button>
+        }
+    </div>
+
+    <span class="text-muted small">
+        Atendiendo: <strong class="text-danger">@User.Identity?.Name</strong>
+    </span>
+</div>
+
+<!-- DRAWERS DESPLEGABLES -->
 @if (!esCajero && mesas != null && mesas.Any())
 {
-    <div class="card border-0 shadow-sm mt-3 mb-3 bg-white">
-        <div class="card-header bg-secondary text-white py-2 d-flex justify-content-between align-items-center">
-            <span class="fw-bold small">
-                <i class="bi bi-grid-3x3-gap-fill me-2"></i>Estado de Mesas en Salón
-            </span>
-            <div class="small">
-                <span class="badge bg-success me-1">Disponible</span>
-                <span class="badge bg-danger me-1">Ocupada</span>
-                <span class="badge bg-warning text-dark">Sucia / Limpiar</span>
+    <div class="collapse mb-3" id="drawerMesas">
+        <div class="card p-3 card-accent-red">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small text-dark">Mapa de Mesas en Salón</span>
+                <div class="small">
+                    <span class="badge bg-success me-1">Disponible</span>
+                    <span class="badge bg-danger me-1">Ocupada</span>
+                    <span class="badge bg-warning">Sucia</span>
+                </div>
             </div>
-        </div>
-        <div class="card-body py-2 px-3 bg-light">
             <div class="row g-2">
                 @foreach (var m in mesas)
                 {
-                    string colorCard = m.EstadoMesa switch
-                    {
-                        "Disponible" => "border-success text-success",
-                        "Ocupada" => "border-danger text-danger",
-                        _ => "border-warning text-dark bg-warning bg-opacity-10"
-                    };
                     string badgeMesa = m.EstadoMesa switch
                     {
                         "Disponible" => "bg-success",
                         "Ocupada" => "bg-danger",
-                        _ => "bg-warning text-dark"
+                        _ => "bg-warning"
                     };
-
                     <div class="col-6 col-sm-3 col-lg-2">
-                        <div class="border border-2 @colorCard rounded bg-white p-2 text-center shadow-sm h-100 d-flex flex-column justify-content-between">
+                        <div class="border rounded-3 bg-white p-2 text-center h-100 d-flex flex-column justify-content-between">
                             <div>
                                 <div class="fw-bold small text-dark">@m.NumeroMesa <span class="text-muted fw-normal">(@m.Capacidad p.)</span></div>
                                 <span class="badge @badgeMesa my-1" style="font-size: 0.68rem;">@m.EstadoMesa</span>
                             </div>
-
                             @if (esRecepcionOAdmin)
                             {
-                                <div class="btn-group btn-group-sm mt-1" role="group">
+                                <div class="btn-group btn-group-sm mt-1">
                                     <form asp-action="CambiarEstadoMesa" method="post" class="d-inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="idMesa" value="@m.IdMesa" />
                                         <input type="hidden" name="nuevoEstado" value="Disponible" />
                                         <input type="hidden" name="returnUrl" value="/Recepcion/Index" />
-                                        <button type="submit" class="btn btn-outline-success py-0 px-1" title="Marcar Disponible"><i class="bi bi-check"></i></button>
+                                        <button type="submit" class="btn btn-outline-success py-0 px-1" title="Disponible"><i class="bi bi-check"></i></button>
                                     </form>
                                     <form asp-action="CambiarEstadoMesa" method="post" class="d-inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="idMesa" value="@m.IdMesa" />
                                         <input type="hidden" name="nuevoEstado" value="Ocupada" />
                                         <input type="hidden" name="returnUrl" value="/Recepcion/Index" />
-                                        <button type="submit" class="btn btn-outline-danger py-0 px-1" title="Marcar Ocupada"><i class="bi bi-people"></i></button>
+                                        <button type="submit" class="btn btn-outline-danger py-0 px-1" title="Ocupada"><i class="bi bi-people"></i></button>
                                     </form>
                                     <form asp-action="CambiarEstadoMesa" method="post" class="d-inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="idMesa" value="@m.IdMesa" />
                                         <input type="hidden" name="nuevoEstado" value="Sucia" />
                                         <input type="hidden" name="returnUrl" value="/Recepcion/Index" />
-                                        <button type="submit" class="btn btn-outline-warning py-0 px-1" title="Marcar Sucia (Limpiar)"><i class="bi bi-stars"></i></button>
+                                        <button type="submit" class="btn btn-outline-warning py-0 px-1" title="Sucia"><i class="bi bi-stars"></i></button>
                                     </form>
                                 </div>
                             }
@@ -137,17 +158,14 @@
     </div>
 }
 
-<!-- 3. MONITOR RÁPIDO DE ÓRDENES EN COCINA (Solo Mesero tiene botón Marcar Servida) -->
-<div class="card border-0 shadow-sm mb-3 bg-white">
-    <div class="card-header bg-dark text-white py-2 d-flex justify-content-between align-items-center">
-        <span class="fw-bold small">
-            <i class="bi bi-broadcast text-warning me-2"></i>Monitor de Cocina (Órdenes en Curso y Listas para Servir)
-        </span>
-        <button type="button" class="btn btn-sm btn-outline-light py-0" onclick="location.reload()">
-            <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
-        </button>
-    </div>
-    <div class="card-body py-2 px-3 bg-light">
+<div class="collapse @(cocinaCount > 0 && esMesero ? "show" : "") mb-3" id="drawerCocina">
+    <div class="card p-3 card-accent-red">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold small text-dark">Órdenes en Cocina y Listas para Servir</span>
+            <button type="button" class="btn btn-sm btn-light border py-0" onclick="location.reload()">
+                <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+            </button>
+        </div>
         @if (ordenesEnCurso != null && ordenesEnCurso.Any())
         {
             <div class="d-flex flex-nowrap overflow-auto gap-2 py-1">
@@ -156,45 +174,35 @@
                     bool yaServida = ord.ObservacionGeneral != null && ord.ObservacionGeneral.Contains("[SERVIDA EN MESA]");
                     string badgeColor = ord.IdEstado switch
                     {
-                        1 => "bg-warning text-dark",
-                        2 => "bg-primary text-white",
-                        3 => yaServida ? "bg-info text-dark" : "bg-success text-white",
-                        _ => "bg-secondary text-white"
+                        1 => "bg-warning",
+                        2 => "bg-info",
+                        3 => yaServida ? "bg-primary" : "bg-success",
+                        _ => "bg-secondary"
                     };
                     string textoEstado = ord.IdEstado == 3
-                        ? (yaServida ? "Servida (Por Cobrar)" : "¡LISTO EN COCINA!")
+                        ? (yaServida ? "Servida" : "¡Lista!")
                         : (ord.IdEstadoNavigation?.NombreEstado ?? "En curso");
 
-                    <div class="border rounded bg-white px-3 py-2 shadow-sm flex-shrink-0" style="min-width: 220px;">
+                    <div class="border rounded-3 bg-light px-3 py-2 flex-shrink-0" style="min-width: 210px;">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-bold text-dark small">
-                                Orden #@ord.IdOrden @(ord.IdMesaNavigation != null ? $"• {ord.IdMesaNavigation.NumeroMesa}" : "")
-                            </span>
+                            <span class="fw-bold text-danger small">#@ord.IdOrden @(ord.IdMesaNavigation != null ? $"• {ord.IdMesaNavigation.NumeroMesa}" : "")</span>
                             <span class="badge @badgeColor" style="font-size: 0.68rem;">@textoEstado</span>
                         </div>
                         <div class="text-muted" style="font-size: 0.75rem;">
-                            <i class="bi bi-person-badge me-1"></i>@(ord.IdUsuarioNavigation?.NombreCompleto ?? "Staff")
+                            @(ord.IdTipoEntregaNavigation?.NombreTipo ?? "Local") &bull; @ord.FechaHora.ToString("hh:mm tt")
                         </div>
-                        <div class="text-secondary mb-1" style="font-size: 0.72rem;">
-                            <i class="bi bi-bag me-1"></i>@(ord.IdTipoEntregaNavigation?.NombreTipo ?? "Local") &bull; @ord.FechaHora.ToString("hh:mm tt")
-                        </div>
-
                         @if (esMesero && ord.IdEstado == 3 && !yaServida)
                         {
-                            <form asp-action="MarcarServida" method="post" class="mt-1">
+                            <form asp-action="MarcarServida" method="post" class="mt-2">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="idOrden" value="@ord.IdOrden" />
                                 <input type="hidden" name="returnUrl" value="/Recepcion/Index" />
-                                <button type="submit" class="btn btn-sm btn-success w-100 py-0 fw-bold" style="font-size: 0.75rem;">
-                                    <i class="bi bi-check2-all me-1"></i>Marcar Servida en Mesa
-                                </button>
+                                <button type="submit" class="btn btn-sm btn-success w-100 py-0" style="font-size: 0.75rem;">Marcar Servida</button>
                             </form>
                         }
                         else if (esMesero && ord.IdEstado == 3 && yaServida)
                         {
-                            <a asp-controller="Pagos" asp-action="Cobrar" asp-route-id="@ord.IdOrden" class="btn btn-sm btn-outline-dark w-100 py-0 mt-1 fw-bold" style="font-size: 0.75rem;">
-                                <i class="bi bi-cash-coin me-1"></i>Cobrar Orden
-                            </a>
+                            <a asp-controller="Pagos" asp-action="Cobrar" asp-route-id="@ord.IdOrden" class="btn btn-sm btn-brand w-100 py-0 mt-2" style="font-size: 0.75rem;">Cobrar</a>
                         }
                     </div>
                 }
@@ -202,59 +210,90 @@
         }
         else
         {
-            <span class="text-muted small"><i class="bi bi-check-circle me-1 text-success"></i>No hay órdenes pendientes en cocina en este momento.</span>
+            <span class="text-muted small">Sin órdenes pendientes en cocina.</span>
         }
     </div>
 </div>
 
-<!-- 4. CATÁLOGO DE MENÚ Y COMANDA -->
-<div class="row mt-2">
-    <!-- Panel Izquierdo: Menú -->
-    <div class="col-md-8">
-        <div class="d-flex align-items-center mb-4 pb-2 border-bottom">
-            <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcREJnh8ymp-B4dsMmkj7CTwtfeSPhq7bg-4wRknxJVIAyEGk3u5RcOB6jvq&s=10" 
-                 alt="Logo Bumbury's" class="me-3 shadow-sm" style="height: 60px; border-radius: 8px; object-fit: cover;">
-            <div>
-                <h2 class="mb-0 fw-bold" style="color: #b30000;">Menú del Restaurante</h2>
-                <small class="text-muted">Atendiendo: <strong>@User.Identity?.Name</strong> (@rolActual)</small>
+@if (esRecepcionOAdmin)
+{
+    <div class="collapse @(webCount > 0 ? "show" : "") mb-3" id="drawerWeb">
+        <div class="card p-3 card-accent-red">
+            <span class="fw-bold small text-dark mb-2">Pedidos Web por Confirmar</span>
+            @if (pedidosWeb != null && pedidosWeb.Any())
+            {
+                <div class="row g-2">
+                    @foreach (var web in pedidosWeb)
+                    {
+                        <div class="col-md-4">
+                            <div class="border rounded-3 p-2 bg-light d-flex justify-content-between align-items-center">
+                                <div class="small">
+                                    <strong class="text-danger">Web #@web.IdOrden</strong> — @(web.IdClienteNavigation?.NombreCliente ?? "Online")<br />
+                                    <span class="text-muted">@web.DetalleOrdens.Sum(d => d.Cantidad) prod. &bull; $@web.DetalleOrdens.Sum(d => d.Cantidad * d.PrecioUnitario).ToString("0.00")</span>
+                                </div>
+                                <form asp-action="AprobarPedidoWeb" method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="idOrden" value="@web.IdOrden" />
+                                    <input type="hidden" name="returnUrl" value="/Recepcion/Index" />
+                                    <button type="submit" class="btn btn-sm btn-brand">A Cocina</button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <span class="text-muted small">No hay pedidos web pendientes.</span>
+            }
+        </div>
+    </div>
+}
+
+<!-- ÁREA PRINCIPAL: MENÚ (IZQUIERDA) + COMANDA (DERECHA) -->
+<div class="row g-4 mt-1">
+    <!-- Catálogo de Menú -->
+    <div class="col-lg-8">
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
+            <h4 class="fw-bold text-dark mb-0" style="letter-spacing: -0.02em;">
+                <span class="text-danger">●</span> Menú del Restaurante
+            </h4>
+            <div class="d-flex flex-wrap gap-2" id="contenedor-filtros">
+                <button class="btn btn-brand cat-chip btn-filtro" data-id="0">Todos</button>
+                @if (ViewBag.Categorias != null)
+                {
+                    foreach (var cat in ViewBag.Categorias)
+                    {
+                        <button class="btn btn-white bg-white border text-dark cat-chip btn-filtro" data-id="@cat.IdCategoria">
+                            @cat.NombreCategoria
+                        </button>
+                    }
+                }
             </div>
         </div>
 
-        <!-- Filtros de Categoría -->
-        <div class="mb-4" id="contenedor-filtros">
-            <button class="btn btn-dark me-2 mb-2 px-4 shadow-sm btn-filtro" data-id="0">Todos</button>
-            @if (ViewBag.Categorias != null)
-            {
-                foreach (var cat in ViewBag.Categorias)
-                {
-                    <button class="btn btn-outline-dark me-2 mb-2 px-4 shadow-sm btn-filtro" data-id="@cat.IdCategoria">
-                        @cat.NombreCategoria.ToUpper()
-                    </button>
-                }
-            }
-        </div>
-
-        <!-- Catálogo de Productos -->
-        <div class="row" id="catalogo-productos">
+        <div class="row g-3" id="catalogo-productos">
             @if (Model != null && Model.Any())
             {
                 foreach (var prod in Model)
                 {
-                    <div class="col-md-4 mb-4 tarjeta-producto" data-categoria="@prod.IdCategoria">
-                        <div class="card h-100 border-0 shadow-sm">
-                            <div class="card-body d-flex flex-column">
-                                <h5 class="card-title fw-bold">@prod.NombreProducto</h5>
-                                <p class="card-text text-muted small flex-grow-1">
-                                    @(string.IsNullOrEmpty(prod.Descripcion) ? "Sin descripción" : prod.Descripcion)
+                    <div class="col-sm-6 col-xl-4 tarjeta-producto" data-categoria="@prod.IdCategoria">
+                        <div class="card h-100 product-tile">
+                            <div class="card-body p-3 d-flex flex-column">
+                                <span class="text-danger text-uppercase fw-bold mb-1" style="font-size: 0.68rem; letter-spacing: 0.05em;">
+                                    @(prod.IdCategoriaNavigation?.NombreCategoria ?? "Menú")
+                                </span>
+                                <h6 class="fw-bold text-dark mb-1">@prod.NombreProducto</h6>
+                                <p class="text-muted small flex-grow-1 mb-3" style="font-size: 0.82rem;">
+                                    @(string.IsNullOrEmpty(prod.Descripcion) ? "Preparado al momento." : prod.Descripcion)
                                 </p>
-                                <div class="d-flex justify-content-between align-items-center mt-3 border-top pt-3">
-                                    <span class="fs-5 fw-bold" style="color: #b30000;">$@prod.PrecioActual.ToString("0.00")</span>
-                                    <button class="btn btn-danger rounded-circle shadow-sm btn-agregar" 
-                                            data-id="@prod.IdProducto" 
-                                            data-nombre="@prod.NombreProducto" 
-                                            data-precio="@prod.PrecioActual.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
-                                            style="width: 40px; height: 40px;">
-                                        <i class="bi bi-plus-lg"></i>
+                                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                                    <span class="fs-5 fw-bold text-danger">$@prod.PrecioActual.ToString("0.00")</span>
+                                    <button class="btn btn-sm btn-outline-danger rounded-pill px-3 btn-agregar"
+                                            data-id="@prod.IdProducto"
+                                            data-nombre="@prod.NombreProducto"
+                                            data-precio="@prod.PrecioActual.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                                        <i class="bi bi-plus-lg me-1"></i>Agregar
                                     </button>
                                 </div>
                             </div>
@@ -265,48 +304,57 @@
             else
             {
                 <div class="col-12 text-center py-5 text-muted">
-                    <i class="bi bi-box-seam fs-1 d-block mb-3"></i>
                     No hay productos disponibles en este momento.
                 </div>
             }
         </div>
     </div>
 
-    <!-- Panel Derecho: Comanda -->
-    <div class="col-md-4">
-        <div class="card border-0 shadow-lg" style="border-radius: 12px; overflow: hidden; position: sticky; top: 20px;">
-            <div class="card-header text-white d-flex justify-content-between align-items-center py-3" style="background-color: #212529; border-bottom: 4px solid #b30000;">
-                <h5 class="mb-0 fw-bold"><i class="bi bi-receipt me-2"></i>Comanda de Pedido</h5>
-                <button class="btn btn-sm btn-outline-light" id="btn-limpiar">Limpiar</button>
+    <!-- Comanda / Ticket Derecho con Cabecera Carmesí -->
+    <div class="col-lg-4">
+        <div class="card overflow-hidden" style="position: sticky; top: 76px;">
+            <div class="card-header ticket-header-crimson py-3 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="bi bi-receipt me-2"></i>Orden Actual</h6>
+                <button class="btn btn-sm btn-light text-danger fw-bold py-0 px-2" id="btn-limpiar">Limpiar</button>
             </div>
-            <div class="card-body bg-light">
-                
+            <div class="card-body p-4">
+
+                <!-- Modalidad y Mesa -->
                 <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label fw-bold small text-secondary">Modalidad:</label>
-                        <select class="form-select shadow-sm border-0" id="tipo-entrega">
+                    <div class="col-6" id="col-modalidad">
+                        <label class="form-label fw-semibold small text-muted mb-1">Modalidad</label>
+                        <select class="form-select form-select-sm" id="tipo-entrega">
                             @if (ViewBag.TiposEntrega != null)
                             {
                                 foreach (var tipo in ViewBag.TiposEntrega)
                                 {
                                     bool esParaLlevar = tipo.NombreTipo.ToString().Contains("Llevar", StringComparison.OrdinalIgnoreCase);
-                                    <option value="@tipo.IdTipoEntrega" selected="@(esCajero && esParaLlevar)">@tipo.NombreTipo</option> 
+                                    bool esLocal = tipo.NombreTipo.ToString().Contains("Local", StringComparison.OrdinalIgnoreCase) ||
+                                                   tipo.NombreTipo.ToString().Contains("Comer", StringComparison.OrdinalIgnoreCase) ||
+                                                   tipo.NombreTipo.ToString().Contains("Mesa", StringComparison.OrdinalIgnoreCase);
+
+                                    bool seleccionar = mesaPreseleccionada.HasValue && mesaPreseleccionada.Value > 0
+                                        ? esLocal
+                                        : (esCajero && esParaLlevar);
+
+                                    <option value="@tipo.IdTipoEntrega" selected="@seleccionar">@tipo.NombreTipo</option>
                                 }
                             }
                             else
                             {
                                 <option value="1">Comer Aquí</option>
                                 <option value="2" selected="@esCajero">Para Llevar</option>
+                                <option value="3">Domicilio</option>
                             }
                         </select>
                     </div>
-                    <div class="col-6">
-                        <label class="form-label fw-bold small text-secondary">Mesa (Salón):</label>
-                        <select class="form-select shadow-sm border-0" id="mesa-seleccionada">
-                            <option value="0">-- Sin Mesa / Llevar --</option>
+                    <div class="col-6" id="grupo-mesa">
+                        <label class="form-label fw-semibold small text-muted mb-1">Mesa</label>
+                        <select class="form-select form-select-sm" id="mesa-seleccionada">
+                            <option value="0">Seleccionar...</option>
                             @if (mesas != null)
                             {
-                                foreach (var m in mesas.Where(x => x.EstadoMesa == "Disponible"))
+                                foreach (var m in mesas.Where(x => x.EstadoMesa == "Disponible" || x.IdMesa == mesaPreseleccionada))
                                 {
                                     <option value="@m.IdMesa" selected="@(mesaPreseleccionada == m.IdMesa)">@m.NumeroMesa (@m.Capacidad p.)</option>
                                 }
@@ -315,37 +363,86 @@
                     </div>
                 </div>
 
-                <!-- Tabla del Carrito -->
-                <div class="table-responsive bg-white rounded shadow-sm mb-3" style="max-height: 230px; overflow-y: auto;">
-                    <table class="table table-borderless table-sm text-center mb-0">
-                        <thead class="table-light border-bottom sticky-top">
-                            <tr>
-                                <th class="py-2 text-start px-3">Producto</th>
-                                <th class="py-2">Cant</th>
-                                <th class="py-2 text-end px-3">Subtotal</th>
-                            </tr>
-                        </thead>
+                <!-- Identificación de Cliente -->
+                <div class="rounded-3 p-3 mb-3" style="background-color: #fdf6f6; border: 1px solid #fecaca;">
+                    <div id="grupo-nombre-rapido">
+                        <label class="form-label fw-semibold small text-dark mb-1" id="lbl-nombre-rapido">Nombre en comanda</label>
+                        <input type="text" id="nombre-rapido" class="form-control form-control-sm bg-white"
+                               placeholder="Opcional (ej. Valeria Solano)" maxlength="80" />
+                    </div>
+
+                    <div class="form-check form-switch mt-2" id="contenedor-switch-frecuente">
+                        <input class="form-check-input" type="checkbox" id="chk-cliente-frecuente">
+                        <label class="form-check-label small text-secondary fw-medium" for="chk-cliente-frecuente">
+                            Cliente frecuente (buscar por teléfono)
+                        </label>
+                    </div>
+
+                    <div id="panel-cliente-registrado" class="mt-2 pt-2 border-top d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small fw-bold text-danger" id="titulo-panel-cliente">Datos del Cliente</span>
+                            <span id="badge-fidelidad" class="badge d-none"></span>
+                        </div>
+
+                        <div class="input-group input-group-sm mb-2">
+                            <input type="text" id="cliente-telefono" list="datalist-clientes"
+                                   class="form-control bg-white" placeholder="Teléfono *" maxlength="20" />
+                            <button type="button" class="btn btn-outline-danger" id="btn-buscar-cliente" title="Buscar">
+                                <i class="bi bi-search"></i>
+                            </button>
+                        </div>
+
+                        <datalist id="datalist-clientes">
+                            @if (clientesRegistrados != null)
+                            {
+                                foreach (var cli in clientesRegistrados)
+                                {
+                                    int cantPedidos = cli.Ordenes.Count(o => o.IdEstado != 5);
+                                    <option value="@cli.Telefono">@cli.NombreCliente (@cantPedidos pedidos)</option>
+                                }
+                            }
+                        </datalist>
+
+                        <div class="mb-2">
+                            <input type="text" id="cliente-nombre" class="form-control form-control-sm bg-white"
+                                   placeholder="Nombre y Apellido *" maxlength="100" />
+                        </div>
+
+                        <div id="grupo-direccion" class="d-none">
+                            <div class="mb-2">
+                                <input type="text" id="cliente-direccion" class="form-control form-control-sm bg-white"
+                                       placeholder="Dirección exacta *" maxlength="255" />
+                            </div>
+                            <div>
+                                <input type="text" id="cliente-referencia" class="form-control form-control-sm bg-white"
+                                       placeholder="Punto de referencia" maxlength="255" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lista de Productos Agregados -->
+                <div class="table-responsive mb-3" style="max-height: 210px; overflow-y: auto;">
+                    <table class="table table-borderless table-sm align-middle mb-0">
                         <tbody id="cuerpo-comanda">
                             <tr>
-                                <td colspan="3" class="text-muted py-4 small">No hay productos agregados</td>
+                                <td colspan="3" class="text-muted text-center py-4 small">Selecciona platillos del menú</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <div class="mb-4">
-                    <label class="form-label fw-bold small text-secondary">Observación / Nombre Cliente:</label>
-                    <input type="text" id="observacion-general" class="form-control shadow-sm border-0" placeholder="Ej: Sin cebolla / Cliente Juan">
+                <div class="mb-3">
+                    <input type="text" id="observacion-general" class="form-control form-control-sm" placeholder="Nota para cocina (opcional)...">
                 </div>
 
-                <hr class="text-muted">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h4 class="fw-bold mb-0 text-dark">Total:</h4>
-                    <h4 class="fw-bold mb-0" id="total-comanda" style="color: #b30000;">$0.00</h4>
+                <div class="border-top pt-3 mb-3 d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold">Total a pagar</span>
+                    <h4 class="fw-bold mb-0 text-danger" id="total-comanda">$0.00</h4>
                 </div>
 
-                <button class="btn btn-success w-100 py-3 fs-5 shadow-sm fw-bold" id="btn-confirmar">
-                    <i class="bi bi-check2-circle me-2"></i> Confirmar Pedido
+                <button class="btn btn-brand w-100 py-3 fw-bold" id="btn-confirmar">
+                    <i class="bi bi-check2-circle me-1"></i> Confirmar Pedido
                 </button>
             </div>
         </div>
@@ -356,22 +453,134 @@
     <script>
         let comanda = [];
 
+        const selectTipoEntrega = document.getElementById('tipo-entrega');
+        const colModalidad = document.getElementById('col-modalidad');
+        const grupoMesa = document.getElementById('grupo-mesa');
+        const selectMesa = document.getElementById('mesa-seleccionada');
+        const grupoNombreRapido = document.getElementById('grupo-nombre-rapido');
+        const lblNombreRapido = document.getElementById('lbl-nombre-rapido');
+        const contenedorSwitch = document.getElementById('contenedor-switch-frecuente');
+        const chkFrecuente = document.getElementById('chk-cliente-frecuente');
+        const panelCliente = document.getElementById('panel-cliente-registrado');
+        const grupoDireccion = document.getElementById('grupo-direccion');
+        const tituloPanelCliente = document.getElementById('titulo-panel-cliente');
+
+        function actualizarModoEntrega() {
+            const textoTipo = selectTipoEntrega.options[selectTipoEntrega.selectedIndex]?.text.toLowerCase() || '';
+            const esDomicilio = textoTipo.includes('domicilio') || textoTipo.includes('delivery') || textoTipo.includes('envío') || textoTipo.includes('envio');
+            const esParaLlevar = textoTipo.includes('llevar') || textoTipo.includes('recoger');
+
+            if (esDomicilio) {
+                grupoMesa.classList.add('d-none');
+                colModalidad.classList.remove('col-6');
+                colModalidad.classList.add('col-12');
+                selectMesa.value = '0';
+
+                grupoNombreRapido.classList.add('d-none');
+                contenedorSwitch.classList.add('d-none');
+                chkFrecuente.checked = true;
+                panelCliente.classList.remove('d-none');
+                grupoDireccion.classList.remove('d-none');
+                tituloPanelCliente.innerText = 'Datos de Envío a Domicilio';
+            } else if (esParaLlevar) {
+                grupoMesa.classList.add('d-none');
+                colModalidad.classList.remove('col-6');
+                colModalidad.classList.add('col-12');
+                selectMesa.value = '0';
+
+                grupoDireccion.classList.add('d-none');
+                contenedorSwitch.classList.remove('d-none');
+
+                if (chkFrecuente.checked) {
+                    grupoNombreRapido.classList.add('d-none');
+                    panelCliente.classList.remove('d-none');
+                    tituloPanelCliente.innerText = 'Cliente Frecuente';
+                } else {
+                    grupoNombreRapido.classList.remove('d-none');
+                    panelCliente.classList.add('d-none');
+                    lblNombreRapido.innerText = 'Nombre para entregar en barra';
+                }
+            } else {
+                grupoMesa.classList.remove('d-none');
+                colModalidad.classList.remove('col-12');
+                colModalidad.classList.add('col-6');
+
+                grupoDireccion.classList.add('d-none');
+                contenedorSwitch.classList.remove('d-none');
+
+                if (chkFrecuente.checked) {
+                    grupoNombreRapido.classList.add('d-none');
+                    panelCliente.classList.remove('d-none');
+                    tituloPanelCliente.innerText = 'Cliente Frecuente';
+                } else {
+                    grupoNombreRapido.classList.remove('d-none');
+                    panelCliente.classList.add('d-none');
+                    lblNombreRapido.innerText = 'Nombre en comanda';
+                }
+            }
+        }
+
+        selectTipoEntrega.addEventListener('change', actualizarModoEntrega);
+        chkFrecuente.addEventListener('change', actualizarModoEntrega);
+        actualizarModoEntrega();
+
+        const inputTelefono = document.getElementById('cliente-telefono');
+        const inputNombre = document.getElementById('cliente-nombre');
+        const inputDireccion = document.getElementById('cliente-direccion');
+        const inputReferencia = document.getElementById('cliente-referencia');
+        const badgeFidelidad = document.getElementById('badge-fidelidad');
+
+        async function buscarCliente() {
+            const tel = inputTelefono.value.trim();
+            if (tel.length < 4) {
+                badgeFidelidad.classList.add('d-none');
+                return;
+            }
+
+            try {
+                const resp = await fetch(`/Recepcion/BuscarClientePorTelefono?telefono=${encodeURIComponent(tel)}`);
+                if (!resp.ok) return;
+                const data = await resp.json();
+
+                if (data.encontrado) {
+                    inputNombre.value = data.nombreCliente;
+                    if (data.direccion && !inputDireccion.value) inputDireccion.value = data.direccion;
+                    if (data.referencia && !inputReferencia.value) inputReferencia.value = data.referencia;
+
+                    badgeFidelidad.classList.remove('d-none', 'bg-warning', 'bg-info', 'bg-success');
+                    if (data.esFrecuente) {
+                        badgeFidelidad.classList.add('bg-warning');
+                        badgeFidelidad.innerText = `Frecuente (${data.totalPedidos})`;
+                    } else {
+                        badgeFidelidad.classList.add('bg-info');
+                        badgeFidelidad.innerText = `Registrado (${data.totalPedidos})`;
+                    }
+                } else {
+                    badgeFidelidad.classList.remove('d-none', 'bg-warning', 'bg-info');
+                    badgeFidelidad.classList.add('bg-success');
+                    badgeFidelidad.innerText = 'Nuevo';
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        inputTelefono.addEventListener('change', buscarCliente);
+        inputTelefono.addEventListener('blur', buscarCliente);
+        document.getElementById('btn-buscar-cliente').addEventListener('click', buscarCliente);
+
         document.querySelectorAll('.btn-filtro').forEach(btn => {
             btn.addEventListener('click', function() {
                 document.querySelectorAll('.btn-filtro').forEach(b => {
-                    b.classList.remove('btn-dark');
-                    b.classList.add('btn-outline-dark');
+                    b.classList.remove('btn-brand');
+                    b.classList.add('btn-white', 'bg-white', 'border', 'text-dark');
                 });
-                this.classList.remove('btn-outline-dark');
-                this.classList.add('btn-dark');
+                this.classList.remove('btn-white', 'bg-white', 'border', 'text-dark');
+                this.classList.add('btn-brand');
 
                 let catId = this.getAttribute('data-id');
                 document.querySelectorAll('.tarjeta-producto').forEach(tarjeta => {
-                    if (catId === "0" || tarjeta.getAttribute('data-categoria') === catId) {
-                        tarjeta.style.display = 'block';
-                    } else {
-                        tarjeta.style.display = 'none';
-                    }
+                    tarjeta.style.display = (catId === "0" || tarjeta.getAttribute('data-categoria') === catId) ? 'block' : 'none';
                 });
             });
         });
@@ -384,7 +593,7 @@
 
                 let index = comanda.findIndex(p => p.IdProducto === id);
                 if (index !== -1) {
-                    comanda[index].Cantidad++;
+                    if (comanda[index].Cantidad < 100) comanda[index].Cantidad++;
                 } else {
                     comanda.push({ IdProducto: id, Nombre: nombre, Precio: precio, Cantidad: 1 });
                 }
@@ -399,7 +608,7 @@
             let total = 0;
 
             if (comanda.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3" class="text-muted py-4 small">No hay productos agregados</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="3" class="text-muted text-center py-4 small">Selecciona platillos del menú</td></tr>';
                 totalEl.innerText = '$0.00';
                 return;
             }
@@ -407,18 +616,18 @@
             comanda.forEach((item, index) => {
                 let subtotal = item.Precio * item.Cantidad;
                 total += subtotal;
-                
+
                 tbody.innerHTML += `
-                    <tr class="align-middle border-bottom">
-                        <td class="text-start px-3 small fw-bold text-dark">${item.Nombre}</td>
-                        <td style="min-width: 80px;">
-                            <div class="d-flex justify-content-center align-items-center">
-                                <button class="btn btn-sm btn-light border p-0 rounded-circle text-danger fw-bold" style="width: 25px; height: 25px;" onclick="cambiarCantidad(${index}, -1)">-</button>
-                                <span class="mx-2 fw-bold">${item.Cantidad}</span>
-                                <button class="btn btn-sm btn-light border p-0 rounded-circle text-success fw-bold" style="width: 25px; height: 25px;" onclick="cambiarCantidad(${index}, 1)">+</button>
+                    <tr class="border-bottom">
+                        <td class="small fw-semibold text-dark">${item.Nombre}</td>
+                        <td style="width: 86px;">
+                            <div class="d-flex justify-content-center align-items-center gap-1">
+                                <button class="btn btn-sm btn-light border p-0 rounded-circle" style="width: 24px; height: 24px;" onclick="cambiarCantidad(${index}, -1)">-</button>
+                                <span class="px-1 small fw-bold">${item.Cantidad}</span>
+                                <button class="btn btn-sm btn-light border p-0 rounded-circle" style="width: 24px; height: 24px;" onclick="cambiarCantidad(${index}, 1)">+</button>
                             </div>
                         </td>
-                        <td class="text-end px-3 fw-bold text-success">$${subtotal.toFixed(2)}</td>
+                        <td class="text-end small fw-bold text-danger">$${subtotal.toFixed(2)}</td>
                     </tr>
                 `;
             });
@@ -427,16 +636,21 @@
 
         window.cambiarCantidad = function(index, delta) {
             comanda[index].Cantidad += delta;
-            if (comanda[index].Cantidad <= 0) {
-                comanda.splice(index, 1);
-            }
+            if (comanda[index].Cantidad <= 0) comanda.splice(index, 1);
+            else if (comanda[index].Cantidad > 100) comanda[index].Cantidad = 100;
             actualizarInterfaz();
         }
 
         document.getElementById('btn-limpiar').addEventListener('click', () => {
             comanda = [];
             document.getElementById('observacion-general').value = '';
-            document.getElementById('mesa-seleccionada').value = '0';
+            document.getElementById('nombre-rapido').value = '';
+            inputTelefono.value = '';
+            inputNombre.value = '';
+            inputDireccion.value = '';
+            inputReferencia.value = '';
+            badgeFidelidad.classList.add('d-none');
+            selectMesa.value = '0';
             actualizarInterfaz();
         });
 
@@ -446,16 +660,62 @@
                 return;
             }
 
-            let idMesaVal = parseInt(document.getElementById('mesa-seleccionada').value) || 0;
+            const textoTipo = selectTipoEntrega.options[selectTipoEntrega.selectedIndex]?.text.toLowerCase() || '';
+            const esDomicilio = textoTipo.includes('domicilio') || textoTipo.includes('delivery') || textoTipo.includes('envío') || textoTipo.includes('envio');
+            const esParaLlevar = textoTipo.includes('llevar') || textoTipo.includes('recoger');
+            const idMesaVal = parseInt(selectMesa.value) || 0;
+
+            if (!esDomicilio && !esParaLlevar && idMesaVal <= 0) {
+                alert('Por favor selecciona una mesa disponible para el pedido en salón.');
+                selectMesa.focus();
+                return;
+            }
+
+            let nombreCli = null;
+            let telefonoCli = null;
+            let direccionCli = null;
+            let referenciaCli = null;
+
+            if (esDomicilio || chkFrecuente.checked) {
+                telefonoCli = inputTelefono.value.trim();
+                nombreCli = inputNombre.value.trim();
+
+                if (!telefonoCli || !nombreCli) {
+                    alert('Para registrar un cliente o enviar a domicilio debes ingresar el Teléfono y el Nombre completo.');
+                    return;
+                }
+
+                if (esDomicilio) {
+                    direccionCli = inputDireccion.value.trim();
+                    referenciaCli = inputReferencia.value.trim();
+                    if (!direccionCli) {
+                        alert('Para pedidos a domicilio la dirección de entrega es obligatoria.');
+                        inputDireccion.focus();
+                        return;
+                    }
+                }
+            }
+
+            let obsGeneral = document.getElementById('observacion-general').value.trim();
+            const nombreRapido = document.getElementById('nombre-rapido').value.trim();
+            if (!chkFrecuente.checked && !esDomicilio && nombreRapido) {
+                obsGeneral = obsGeneral
+                    ? `Cliente: ${nombreRapido} | ${obsGeneral}`
+                    : `Cliente: ${nombreRapido}`;
+            }
 
             let payload = {
-                IdTipoEntrega: parseInt(document.getElementById('tipo-entrega').value) || 1,
-                IdMesa: idMesaVal > 0 ? idMesaVal : null,
-                ObservacionGeneral: document.getElementById('observacion-general').value,
+                IdTipoEntrega: parseInt(selectTipoEntrega.value) || 1,
+                IdMesa: (!esDomicilio && !esParaLlevar && idMesaVal > 0) ? idMesaVal : null,
+                NombreCliente: nombreCli,
+                TelefonoCliente: telefonoCli,
+                DireccionCliente: direccionCli,
+                ReferenciaDireccion: referenciaCli,
+                ObservacionGeneral: obsGeneral,
                 Detalles: comanda.map(p => ({
                     IdProducto: parseInt(p.IdProducto),
                     Cantidad: p.Cantidad,
-                    Indicacion: "" 
+                    Indicacion: ""
                 }))
             };
 
@@ -469,7 +729,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-                
+
                 let data = await response.json();
 
                 if (response.ok && data.exito) {
@@ -483,7 +743,7 @@
                 alert('Hubo un error de conexión al enviar el pedido.');
             } finally {
                 btnConfirmar.disabled = false;
-                btnConfirmar.innerHTML = '<i class="bi bi-check2-circle me-2"></i> Confirmar Pedido';
+                btnConfirmar.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Confirmar Pedido';
             }
         });
     </script>

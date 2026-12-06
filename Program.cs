@@ -17,7 +17,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     {
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/AccesoDenegado";
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.ExpireTimeSpan = TimeSpan.FromHours(4);
+        options.SlidingExpiration = true;
     });
 
 var app = builder.Build();
@@ -42,3 +43,15 @@ app.MapControllerRoute(
     pattern: "{controller=Account}/{action=Login}/{id?}");
 
 app.Run();
+
+/* ============================================================================
+   CREDENCIALES DE ACCESO AL SISTEMA - BUMBURY'S RESTAURANT
+   ============================================================================
+   Rol             | Usuario       | Contraseña   | Vista / Panel Principal
+   ----------------|---------------|--------------|-----------------------------
+   Administrador   | admin         | admin123     | /Home/Index (Dashboard)
+   Recepción       | recepcion     | recepcion123 | /Recepcion/PanelRecepcion
+   Mesero          | mesero        | mesero123    | /Recepcion/PanelMesero
+   Cajero          | cajero        | cajero123    | /Pagos/PanelCaja
+   Cocina          | cocina        | cocina123    | /Cocina/Index
+   ============================================================================ */

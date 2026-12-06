@@ -64,6 +64,12 @@ namespace BumburysRestaurant.Controllers
 
             if (orden == null) return NotFound();
 
+            if (orden.IdEstado != 3)
+            {
+                TempData["Error"] = $"La Orden #{id} no está disponible para cobro (ya fue pagada, cancelada o sigue en cocina).";
+                return RedirectToAction(nameof(Index));
+            }
+
             // Seguridad extra: si es Mesero, verificar que la orden sea suya
             if (User.IsInRole("Mesero"))
             {
@@ -74,7 +80,11 @@ namespace BumburysRestaurant.Controllers
                 }
             }
 
-            ViewBag.MetodosPago = new SelectList(await _context.MetodosPagos.ToListAsync(), "IdMetodoPago", "NombreMetodo");
+            var metodos = await _context.MetodosPagos
+                .OrderBy(m => m.NombreMetodo)
+                .ToListAsync();
+
+            ViewBag.MetodosPago = new SelectList(metodos, "IdMetodoPago", "NombreMetodo");
             return View(orden);
         }
 
@@ -90,42 +100,82 @@ namespace BumburysRestaurant.Controllers
 
             if (orden == null) return NotFound();
 
+            if (orden.IdEstado != 3)
+            {
+                TempData["Error"] = $"La Orden #{IdOrden} ya fue procesada anteriormente o no está lista para cobro.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (User.IsInRole("Mesero"))
+            {
+                var claimId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (int.TryParse(claimId, out int idMesero) && orden.IdUsuario != idMesero)
+                {
+                    return RedirectToAction("AccesoDenegado", "Account");
+                }
+            }
+
+            var metodoPago = await _context.MetodosPagos.FindAsync(IdMetodoPago);
+            if (metodoPago == null)
+            {
+                TempData["Error"] = "Debe seleccionar un método de pago válido.";
+                return RedirectToAction(nameof(Cobrar), new { id = IdOrden });
+            }
+
+            if (metodoPago.RequiereReferencia && string.IsNullOrWhiteSpace(ReferenciaPago))
+            {
+                TempData["Error"] = $"El método '{metodoPago.NombreMetodo}' exige ingresar el número de referencia o autorización.";
+                return RedirectToAction(nameof(Cobrar), new { id = IdOrden });
+            }
+
             decimal totalOrden = orden.DetalleOrdens.Sum(d => d.Cantidad * d.PrecioUnitario);
 
             if (MontoRecibido < totalOrden)
             {
-                TempData["Error"] = "El monto recibido es menor al total a pagar.";
+                TempData["Error"] = $"El monto recibido (${MontoRecibido:0.00}) es menor al total a pagar (${totalOrden:0.00}).";
                 return RedirectToAction(nameof(Cobrar), new { id = IdOrden });
             }
 
-            var pago = new PagosVenta
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                IdOrden = IdOrden,
-                IdMetodoPago = IdMetodoPago,
-                FechaHoraPago = DateTime.Now,
-                MontoAplicado = totalOrden,
-                MontoRecibido = MontoRecibido,
-                ReferenciaPago = ReferenciaPago
-            };
-            _context.PagosVentas.Add(pago);
+                var pago = new PagosVenta
+                {
+                    IdOrden = IdOrden,
+                    IdMetodoPago = IdMetodoPago,
+                    FechaHoraPago = DateTime.Now,
+                    MontoAplicado = totalOrden,
+                    MontoRecibido = MontoRecibido,
+                    ReferenciaPago = string.IsNullOrWhiteSpace(ReferenciaPago) ? null : ReferenciaPago.Trim()
+                };
+                _context.PagosVentas.Add(pago);
 
-            orden.IdEstado = 4; // Entregado / Pagado
-            _context.Update(orden);
+                orden.IdEstado = 4; // Entregado / Pagado
+                _context.Update(orden);
 
-            // Si la orden tenía una mesa asignada, pasar la mesa a "Sucia" para limpieza
-            if (orden.IdMesaNavigation != null)
-            {
-                orden.IdMesaNavigation.EstadoMesa = "Sucia";
-                _context.Update(orden.IdMesaNavigation);
+                if (orden.IdMesaNavigation != null)
+                {
+                    orden.IdMesaNavigation.EstadoMesa = "Sucia";
+                    _context.Update(orden.IdMesaNavigation);
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                decimal cambio = MontoRecibido - totalOrden;
+                string avisoMesa = orden.IdMesaNavigation != null
+                    ? $" ({orden.IdMesaNavigation.NumeroMesa} marcada como Sucia para limpieza)"
+                    : "";
+                TempData["Exito"] = $"¡Orden #{IdOrden} cobrada con éxito! Cambio a devolver: ${cambio:0.00}{avisoMesa}";
+
+                return RedirectToAction(nameof(Index));
             }
-
-            await _context.SaveChangesAsync();
-
-            decimal cambio = MontoRecibido - totalOrden;
-            string avisoMesa = orden.IdMesaNavigation != null ? $" ({orden.IdMesaNavigation.NumeroMesa} marcada como Sucia para limpieza)" : "";
-            TempData["Exito"] = $"¡Orden #{IdOrden} cobrada con éxito! Cambio a devolver: ${cambio.ToString("0.00")}{avisoMesa}";
-
-            return RedirectToAction(nameof(Index));
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                TempData["Error"] = "Ocurrió un error al registrar el pago: " + ex.Message;
+                return RedirectToAction(nameof(Cobrar), new { id = IdOrden });
+            }
         }
     }
 }
